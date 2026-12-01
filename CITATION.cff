@@ -6,7 +6,7 @@ authors:
   - family-names: Lee
     given-names: Doehyeon
   - family-names: Jung
-    given-names: Yoo-min
+    given-names: Yoo-Min
   - family-names: Ko
     given-names: Jaeyong
 license: Apache-2.0
@@ -17,7 +17,7 @@ preferred-citation:
     - family-names: Lee
       given-names: Doehyeon
     - family-names: Jung
-      given-names: Yoo-min
+      given-names: Yoo-Min
     - family-names: Ko
       given-names: Jaeyong
   collection-title: "NeurIPS 2026 Education Track"
