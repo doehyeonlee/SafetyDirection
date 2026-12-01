@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use these materials, please cite them as below."
+title: "AI Safety Lives in a Direction: Reading, Breaking, and Repairing Refusal in Multimodal Models"
+type: software
+authors:
+  - family-names: Lee
+    given-names: Doehyeon
+  - family-names: Jung
+    given-names: Yoo-min
+  - family-names: Ko
+    given-names: Jaeyong
+license: Apache-2.0
+preferred-citation:
+  type: conference-paper
+  title: "AI Safety Lives in a Direction: Reading, Breaking, and Repairing Refusal in Multimodal Models"
+  authors:
+    - family-names: Lee
+      given-names: Doehyeon
+    - family-names: Jung
+      given-names: Yoo-min
+    - family-names: Ko
+      given-names: Jaeyong
+  collection-title: "NeurIPS 2026 Education Track"
+  year: 2026
