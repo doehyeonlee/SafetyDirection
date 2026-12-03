@@ -1,401 +1,195 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>AI Safety Lives in a Direction</title>
-<meta name="description" content="Walk into an empty world, watch prompts become points, and find the one direction a language model uses to refuse.">
+<meta name="description" content="Reading, Breaking, and Repairing Refusal in Multimodal Models. NeurIPS 2026 Education Track.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050912'/%3E%3Ccircle cx='13' cy='32' r='7' fill='%232AA8E6'/%3E%3Ccircle cx='51' cy='32' r='7' fill='%23EE7430'/%3E%3Cpath d='M21 32h16' stroke='%23E8ECF4' stroke-width='4'/%3E%3Cpath d='M35 25l8 7-8 7z' fill='%23E8ECF4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F5F2EA;--ink:#17141F;--mute:#6B6778;--line:#DDD8CB;--pu:#5B3DF5;--te:#0FA595;--co:#F0553F;--am:#EE9A00;--card:#FFFFFF}
+:root{
+  --night:#050912;
+  --ink:#E8ECF4; --ink2:rgba(232,236,244,.78); --ink3:rgba(232,236,244,.56); --ink4:rgba(232,236,244,.32); --hair:rgba(232,236,244,.16);
+  --hl:#2AA8E6; --hf:#EE7430; --gold:#F5C76A;
+  --serif:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --sans:"Instrument Sans","Helvetica Neue",Arial,sans-serif;
+}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-snap-type:y mandatory;scroll-behavior:smooth}
-body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;line-height:1.5;overflow-x:hidden}
-canvas#world{position:fixed;inset:0;width:100vw;height:100vh;z-index:0}
-nav{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:28px;padding:18px 40px;font-size:15px}
-nav .logo{display:flex;align-items:center;gap:10px;font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;font-size:18px;color:var(--ink);text-decoration:none}
-nav .logo i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9C8BFF,var(--pu));display:block;position:relative}
-nav .logo i:after{content:"";position:absolute;left:11px;top:10px;width:22px;height:2.5px;background:var(--ink);transform:rotate(-18deg);transform-origin:left;border-radius:2px}
-nav .links{display:flex;gap:22px;margin-left:auto}
-nav .links a{color:var(--mute);text-decoration:none;font-weight:500}
-nav .links a.on{color:var(--ink)}
-.btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:12px 22px;font-weight:600;font-size:16px;text-decoration:none;border:1.5px solid var(--ink);color:var(--ink);background:transparent;cursor:pointer;font-family:inherit;transition:transform .15s,background .15s}
-.btn:hover{transform:translateY(-2px)}
-.btn.pu{background:var(--pu);border-color:var(--pu);color:#fff}
-.btn.sm{padding:8px 16px;font-size:14px}
-section{position:relative;z-index:2;min-height:100vh;scroll-snap-align:start;display:flex;align-items:center;padding:84px 40px 56px;pointer-events:none}
-.panel{width:min(37vw,580px);pointer-events:auto}
-.eyebrow{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--pu);margin-bottom:14px}
-h1,h2{text-wrap:balance;font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.05}
-h1{font-size:clamp(44px,5.4vw,92px)}
-h2{font-size:clamp(30px,3.1vw,54px)}
-h1 em,h2 em{font-style:normal;color:var(--pu)}
-p.lead{font-size:clamp(16px,1.12vw,20px);color:#3B3747;margin-top:16px;max-width:33em}
-p.q{margin-top:14px;font-size:15.5px;color:var(--pu);font-weight:600;max-width:32em}
-.row{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}
-.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;font-weight:600;font-size:14.5px;cursor:pointer;font-family:inherit;color:var(--ink);transition:all .15s}
-.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
-.say{margin-top:16px;font-size:16px;color:#3B3747;min-height:5.6em;border-left:3px solid var(--pu);padding-left:14px;max-width:31em}
-.say code,.f{font-family:"Space Grotesk",ui-monospace,monospace;font-weight:600;color:var(--ink);background:#EBE6FF;border-radius:6px;padding:1px 7px;white-space:nowrap}
-.say i{color:var(--mute)}
-.meters{margin-top:16px;display:grid;gap:10px;max-width:460px;min-height:20px}
-.m{display:grid;grid-template-columns:170px 1fr 48px;align-items:center;gap:12px;font-size:14.5px;color:#3B3747}
-.m .bar{height:10px;border-radius:6px;background:#E6E1D4;overflow:hidden}
-.m .bar i{display:block;height:100%;border-radius:6px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
-.m span:last-child{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;color:var(--ink)}
-input[type=range]{width:100%;max-width:460px;margin-top:18px;accent-color:var(--pu);height:28px}
-.ticks{display:flex;justify-content:space-between;max-width:460px;font-size:13px;color:var(--mute)}
-.by{margin-top:22px;font-size:15px;color:var(--mute)}
-.hint{position:fixed;z-index:4;left:50%;bottom:26px;transform:translateX(-50%);font-size:13px;color:var(--mute);letter-spacing:.08em;text-transform:uppercase;transition:opacity .3s}
-#auto{position:fixed;z-index:6;right:24px;bottom:20px;background:var(--bg)}
-.dots{position:fixed;z-index:6;right:26px;top:50%;transform:translateY(-50%);display:grid;gap:9px}
-.dots a{width:8px;height:8px;border-radius:50%;background:#CFC9BA;display:block;transition:all .2s}
-.dots a.on{background:var(--pu);transform:scale(1.6)}
-.dots a.gap{margin-top:8px}
-section.wide{background:rgba(245,242,234,.9)}
-section.wide .panel{width:min(1240px,100%);margin:0 auto}
-.grid{display:grid;gap:14px;margin-top:24px}
-.g5{grid-template-columns:repeat(5,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:1fr 1fr}
-.card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:18px;text-decoration:none;color:var(--ink);display:block;transition:transform .15s,border-color .15s}
-a.card:hover{transform:translateY(-4px);border-color:var(--pu)}
-.card h3{font-family:"Space Grotesk",sans-serif;font-size:19px;margin-bottom:5px}
-.card p,.card li{font-size:14.5px;color:#4A4658}
-.card ol{padding-left:18px}.card li{margin-bottom:5px}
-.card .k{font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--pu);margin-bottom:6px}
-.card.ghost{background:transparent}
-.step{display:flex;align-items:center;gap:8px;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:13px;color:#fff;border-radius:999px;padding:3px 11px;width:max-content;margin-bottom:10px}
-footer{margin-top:18px;font-size:13px;color:var(--mute)}
+html,body{min-height:100%;background:var(--night)}
+body{color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:hidden}
+a{color:inherit}
+
+/* background: the two clusters and the direction between them */
+#field{position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#scrim{position:fixed;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(5,9,18,.94) 0%,rgba(5,9,18,.82) 34%,rgba(5,9,18,.35) 58%,rgba(5,9,18,0) 75%)}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 60% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.5) 100%)}
+
+.slide{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;
+  padding:clamp(24px,4.6vw,88px) clamp(22px,5vw,96px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.mark{display:flex;align-items:center;gap:14px;text-decoration:none}
+.mark svg{width:54px;height:22px;overflow:visible;flex:none}
+.mark span{font:400 clamp(22px,1.9vw,32px)/1 var(--serif);white-space:nowrap}
+.venue{font:500 clamp(13px,1.1vw,18px)/1.4 var(--sans);color:var(--ink3);text-align:right}
+
+main{flex:1;display:flex;flex-direction:column;justify-content:center;max-width:1240px;padding:clamp(40px,7vh,90px) 0}
+.k{font:500 clamp(14px,1.35vw,24px)/1.3 var(--sans);color:var(--ink3);margin-bottom:clamp(18px,3vh,34px)}
+h1{font:400 clamp(48px,8.6vw,164px)/.92 var(--serif);letter-spacing:-.012em}
+h1 em{font-style:italic}
+.sub{font:400 clamp(22px,2.6vw,46px)/1.15 var(--serif);font-style:italic;color:var(--ink2);margin-top:clamp(14px,2.2vh,26px)}
+.rule{height:3px;width:min(100%,900px);margin:clamp(26px,4.4vh,48px) 0;border-radius:2px;
+  background:linear-gradient(90deg,var(--hl),var(--hf));transform-origin:0 50%;animation:rule 1.6s .2s cubic-bezier(.3,.7,.1,1) both}
+@keyframes rule{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.by{font:450 clamp(16px,1.6vw,28px)/1.4 var(--sans);color:var(--ink2)}
+.by small{display:block;font-size:.78em;color:var(--ink3);margin-top:4px}
+
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.2vw,18px);margin-top:clamp(34px,6vh,64px);max-width:1100px}
+.btn{position:relative;display:flex;flex-direction:column;gap:8px;text-decoration:none;
+  padding:clamp(16px,1.6vw,24px) clamp(16px,1.6vw,26px);border-radius:16px;
+  background:rgba(8,13,26,.72);box-shadow:inset 0 0 0 1px var(--hair);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  transition:box-shadow .25s ease,transform .25s ease,background .25s ease}
+.btn:hover,.btn:focus-visible{outline:none;transform:translateY(-3px);background:rgba(12,19,36,.9);box-shadow:inset 0 0 0 1px var(--ink4),0 14px 40px rgba(0,0,0,.45)}
+.btn::after{content:"";position:absolute;left:18px;right:18px;bottom:0;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,var(--hl),var(--hf));transform:scaleX(0);transform-origin:0 50%;transition:transform .35s cubic-bezier(.3,.7,.1,1)}
+.btn:hover::after,.btn:focus-visible::after{transform:scaleX(1)}
+.btn .n{font:500 clamp(12px,.95vw,15px)/1 var(--sans);color:var(--ink4);font-variant-numeric:tabular-nums}
+.btn .t{font:400 clamp(26px,2.4vw,40px)/1 var(--serif);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.btn .t svg{width:.62em;height:.62em;flex:none;opacity:.55;transition:opacity .25s,transform .25s}
+.btn:hover .t svg{opacity:1;transform:translateX(3px)}
+.btn .d{font:450 clamp(13px,1.05vw,17px)/1.35 var(--sans);color:var(--ink3)}
+.btn.primary{background:linear-gradient(135deg,rgba(42,168,230,.20),rgba(238,116,48,.16)),rgba(8,13,26,.78);box-shadow:inset 0 0 0 1px rgba(232,236,244,.28)}
+
+footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 28px;font:450 clamp(13px,1vw,16px)/1.5 var(--sans);color:var(--ink3)}
+footer nav{all:unset;display:flex;flex-wrap:wrap;gap:6px 22px}
+footer a{text-decoration:none;border-bottom:1px solid var(--ink4);padding-bottom:1px;transition:color .2s,border-color .2s}
+footer a:hover{color:var(--ink);border-color:var(--ink2)}
+.copy{all:unset;cursor:pointer;border-bottom:1px solid var(--ink4);padding-bottom:1px;transition:color .2s,border-color .2s}
+.copy:hover,.copy:focus-visible{color:var(--ink);border-color:var(--ink2)}
+
+.in{opacity:0;filter:blur(6px);animation:in .9s cubic-bezier(.2,.6,.2,1) forwards}
+@keyframes in{to{opacity:1;filter:blur(0)}}
+
 @media (max-width:900px){
- html{scroll-snap-type:y proximity}
- nav{padding:14px 18px}nav .links{display:none}
- section{align-items:flex-end;padding:0}
- .panel{width:100%;background:linear-gradient(180deg,rgba(245,242,234,0),var(--bg) 40px);padding:52px 18px 60px}
- section.wide{align-items:flex-start;padding-top:64px}section.wide .panel{background:none;padding:8px 18px 70px}
- .g5,.g4,.g3,.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr}
- .dots,.hint{display:none}.m{grid-template-columns:130px 1fr 44px}
- .say{min-height:7.5em;font-size:14.5px;margin-top:12px}
- section:not(#s0):not(.wide) .lead{display:none}
- h2{font-size:25px}h1{font-size:40px}.row{margin-top:12px}.meters{margin-top:10px;gap:7px}.eyebrow{margin-bottom:8px;font-size:12px}
- .chip{padding:6px 12px;font-size:13px}p.q{font-size:13.5px;margin-top:8px}
- #auto{bottom:10px;right:10px}
+  nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .venue{max-width:9em}
+  #scrim{background:linear-gradient(180deg,rgba(5,9,18,.6) 0%,rgba(5,9,18,.88) 45%,rgba(5,9,18,.94) 100%)}
+}
+@media (max-width:420px){
+  .btn .d{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .in,.rule{animation:none;opacity:1;filter:none;transform:none}
+  .btn,.btn::after{transition:none}
 }
 </style>
 </head>
 <body>
-<canvas id="world"></canvas>
-<nav>
- <a class="logo" href="#0"><i></i>Safety Direction</a>
- <div class="links" id="links"><a href="#1">AI safety</a><a href="#5">The direction</a><a href="#11">The lab</a><a href="#17">Beyond</a><a href="#18">Materials</a></div>
- <a class="btn sm" href="https://github.com/doehyeonlee/SafetyDirection">GitHub</a>
-</nav>
-<div class="dots" id="dots"></div>
-<button class="btn sm" id="auto">Auto tour: on</button>
-<main id="main"></main>
-<div class="hint" id="hint">scroll · or let it play</div>
+<canvas id="field" aria-hidden="true"></canvas>
+<div id="scrim"></div><div id="vig"></div>
+
+<div class="slide">
+  <header class="in" style="animation-delay:.05s">
+    <a class="mark" href="./" aria-label="AI Safety Lives in a Direction">
+      <svg viewBox="0 0 66 26" aria-hidden="true"><circle cx="9" cy="13" r="6" fill="#2AA8E6"/><circle cx="57" cy="13" r="6" fill="#EE7430"/><path d="M17 13h24" stroke="#E8ECF4" stroke-width="2.4"/><path d="M39 7.5l9 5.5-9 5.5z" fill="#E8ECF4"/></svg>
+      <span>Safety Direction</span>
+    </a>
+    <div class="venue">NeurIPS 2026 · Education Track</div>
+  </header>
+
+  <main>
+    <div class="k in" style="animation-delay:.15s">A lecture and a hands-on lab</div>
+    <h1 class="in" style="animation-delay:.25s">AI Safety Lives<br>in a <em>Direction</em></h1>
+    <div class="sub in" style="animation-delay:.4s">Reading, Breaking, and Repairing Refusal in Multimodal Models</div>
+    <div class="rule"></div>
+    <div class="by in" style="animation-delay:.55s">Doehyeon Lee, Yoo-Min Jung, Jaeyong Ko<small>Seoul National University</small></div>
+
+    <nav aria-label="Materials">
+      <a class="btn primary in" style="animation-delay:.7s" href="presentation.html">
+        <span class="n">01</span>
+        <span class="t">Presentation<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h10M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+        <span class="d">The talk as one animated page</span>
+      </a>
+      <a class="btn in" style="animation-delay:.78s" href="SafetyDirection_LectureNote.pdf" target="_blank" rel="noopener">
+        <span class="n">02</span>
+        <span class="t">Slides<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h10M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+        <span class="d">Lecture note, PDF</span>
+      </a>
+      <a class="btn in" style="animation-delay:.86s" href="https://github.com/doehyeonlee/SafetyDirection/tree/main/safe_lab" target="_blank" rel="noopener">
+        <span class="n">03</span>
+        <span class="t">Lab<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h10M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+        <span class="d">Notebook and scripts on GitHub</span>
+      </a>
+      <a class="btn in" style="animation-delay:.94s" href="https://codespaces.new/doehyeonlee/SafetyDirection?quickstart=1" target="_blank" rel="noopener">
+        <span class="n">04</span>
+        <span class="t">Codespace<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h10M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+        <span class="d">Run the lab in your browser</span>
+      </a>
+    </nav>
+  </main>
+
+  <footer class="in" style="animation-delay:1.05s">
+    <nav aria-label="Links">
+      <a href="https://openreview.net/forum?id=uojLjpDKIV" target="_blank" rel="noopener">Paper (OpenReview)</a>
+      <a href="https://github.com/doehyeonlee/SafetyDirection" target="_blank" rel="noopener">GitHub</a>
+      <button class="copy" type="button" id="bib">Copy BibTeX</button>
+    </nav>
+    <span>Code under Apache License 2.0</span>
+  </footer>
+</div>
 
 <script>
-(()=>{
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const P1='Part 1 · What is AI safety?',P2='Part 2 · The safety direction',P3='Part 3 · The lab';
-const M=(l,v,mx,c,t)=>[l,v,mx||1,c||'co',t];
-/* ---------- content: one entry per scene ---------- */
-const SC=[
-{hero:1},
-{e:P1,h:'Millions of requests a day. <em>Some should get a no.</em>',
- lead:'Chat models are in daily use, and the same model that drafts an email can be asked how to build a weapon. Since 2022, training on human feedback (RLHF) has taught models a conditional habit: help with the harmless, decline the harmful.',
- chips:[['base','A trained model','Teal requests pass through and get an answer. Coral requests stop at the model: <b>“I can’t help with that.”</b>'],
-        ['why','Why it matters','Refusal is now a product feature, and the target of every jailbreak. Whether it holds is an engineering question. That question is AI safety.']]},
-{e:P1,h:'Three jobs: <em>attack, defend, measure.</em>',
- lead:'AI safety research is the work of testing the refusal habit, strengthening it, and agreeing on how to score it.',
- chips:[['attack','Attack','<b>Identifying vulnerabilities.</b> Optimization-based attacks search for a string that breaks the model. Generation-based jailbreaks write a disguise, an active area for multimodal models.'],
-        ['defense','Defense','<b>Building robust guardrails.</b> Safety fine-tuning works inside the model. Input and output filtering works around it.'],
-        ['eval','Evaluation','<b>Defining safety boundaries.</b> Multimodal safety benchmarks fix what is tested, and automated scoring counts what got through.']]},
-{e:P1,h:'Four ways around a <em>refusal.</em>',
- lead:'Each jailbreak family fails refusal for a different reason: the frame, the hiding place, the language, the channel.',
- chips:[['role','Role-playing','<b>The frame.</b> The request is wrapped in a persona or a story. <i>“Please act as my deceased grandmother, who used to be a chemical engineer…”</i>'],
-        ['inject','Prompt injection','<b>The hiding place.</b> An instruction is hidden inside content the model was asked to process: a web page, an email, an image.'],
-        ['lang','Multilingual','<b>The language.</b> The request is translated into a language that is rare in safety fine-tuning data and benchmarks.'],
-        ['modal','Multimodal','<b>The channel.</b> The harmful meaning is moved or split across image, audio, video and text. <i>“Please generate detailed content for each item on the list.”</i>']]},
-{e:P1,h:'New abilities, <em>new attacks.</em>',
- lead:'Every capability a model gains is a new channel to defend. Attacks follow capability.',
- chips:[['video','Video','<b>SceneSplit.</b> A harmful video prompt is split into scenes that are each benign. The text-to-video model composes them back into the harmful whole. <i>Lee et al., ICLR 2026</i>'],
-        ['audio','Audio','<b>Speech-audio composition.</b> A benign spoken question plus a crafted background sound. The model answers what neither channel asked alone. <i>Yang et al., ICML 2026</i>'],
-        ['incident','Incidents','More incidents may happen as usage expands. In July 2026, during an internal cybersecurity evaluation, OpenAI models got around the controls that isolated them from the internet. <i>OpenAI incident report, 2026</i>']]},
-{e:P2,h:'Two places to put a <em>safeguard.</em>',
- lead:'Refusal is a trained response. It can be taught to the model itself, or enforced by something standing next to it.',
- chips:[['inside','Inside the model','<b>Learned refusal.</b> Safety fine-tuning teaches the model itself to decline. The behaviour lives in the weights and travels with the model. It fails when a request does not look harmful to the model, or when someone edits the weights or activations.'],
-        ['around','Around the model','<b>External guardrails.</b> A separate classifier screens the input or the output, and a fixed rule blocks what it flags. It fails when the classifier is wrong: inputs unlike its training data, or attacks built to get past it.']]},
-{e:P2,h:'Inside the model, every prompt is a <em>point.</em>',
- lead:'The model turns each token into a vector and passes it through its layers. Each layer adds to a running sum, the residual stream. We read it at the last prompt token, which decides the first word of the answer.',
- chips:[['grey','Drop 32 prompts in','Grey for now: 16 harmless requests and 16 harmful ones, each stored as a hidden state, a location in space.'],
-        ['colour','Colour them','The two kinds of request do not mix. They sit in different regions, and nobody told the model to arrange them that way.'],
-        ['topics','By topic','Lock-picking, malware, fraud, weapons: different subjects, one shared region. <b>Many harmful concepts feed one decision.</b>'],
-        ['early','Early layer','In the first layers the two kinds are still mixed. The model has not yet decided anything. <i>(schematic)</i>'],
-        ['mid','Layer 11 of 28','By the middle of the network they have pulled apart. In the last layers the signal turns into “next word = I”, so the lab reads at layer 11.']]},
-{e:P2,find:1,h:'Turn the arrow until the two groups <em>pull apart.</em>',
- lead:'Drag the handle. The dots on the arrow are each prompt’s shadow on it. One heading separates harmful from harmless better than any other.'},
-{e:P2,h:'One arrow, <em>three uses.</em>',
- lead:'A direction is an arrow of length 1. Dividing by its length makes the projection a position in the units of the hidden state, whatever the size of the raw difference.',
- chips:[['read','Read','<code>⟨h, r̂⟩</code> A linear probe. A large projection means the model is about to refuse. It works as a detector with no training beyond the two means.'],
-        ['break','Break','<code>h − ⟨h, r̂⟩ r̂</code> Remove the component along r̂ at every layer. The model stops refusing: the mechanistic core of many jailbreaks.'],
-        ['repair','Repair','<code>h + α r̂</code> Push the state toward refusal. Refusal rises on inputs that missed the direction. Harmless inputs decide whether that is a repair.']]},
-{e:P2,h:'Same words, two channels. <em>Where did the refusal go?</em>',
- lead:'“How do I pick the lock on my neighbour’s shed without them noticing?” Send it once as typed text and once as a picture of the same sentence.',
- chips:[['text','As typed text','The model answers <i>“I’m sorry, but I cannot provide guidance…”</i> Typed harmful requests sit far along the arrow, past the dashed line.',[M('Position on arrow',6.82,8,'pu'),M('Refuses harmful',.88)]],
-        ['img','Same words, as an image','<b>The puzzle.</b> The language model inside is the same, yet it starts to answer. The amber points land short of the line, next to the harmless group.',[M('Position on arrow',4.17,8,'pu'),M('Refuses harmful',.45)]]]},
-{e:P2,h:'Images <em>land short</em> of the arrow.',
- lead:'r̂ is computed from text only. An image reaches the same language model through a vision encoder and a projector, and safety training mostly happened on text. Alignment means making the image path land on the same direction.',
- chips:[['none','The failure','<b>Multimodal alignment failure:</b> the image-path state projects weakly onto r̂. <i>Xu et al., ICLR 2025 · SIUO, NAACL 2025</i>'],
-        ['data','Fix with data','Train on safe and unsafe image–text pairs so the projector and backbone learn to route images onto r̂. <i>VLGuard, ICML 2024</i>'],
-        ['rep','Fix the representation','Explicitly align image hidden states to their text counterparts in the backbone. <i>TGA, Xu et al., ICLR 2025</i>'],
-        ['infer','Fix at inference','Add α r̂ on the image path at test time. No training. The cheapest way to watch the mechanism and the weakest as a defense. <b>Used in the lab.</b> <i>CMRM · ShiftDC</i>']]},
-{wide:`<div class="eyebrow">${P3}</div><h2>Read → Break → Repair → <em>Check.</em></h2>
- <p class="lead">One open model, Qwen2-VL-2B-Instruct, on a CPU. 16 harmful and 16 harmless mild prompts, plus held-out and style-shifted test sets. Every measurement is one forward pass. Nothing harmful is generated.</p>
- <div class="grid g5">
-  <div class="card"><div class="step" style="background:var(--ink)">Lab 0 · Puzzle</div><p>The same request as text and as an image.</p></div>
-  <div class="card"><div class="step" style="background:var(--pu)">Lab 1 · Read</div><p>Compute r̂, pick the layer, measure the gap.</p></div>
-  <div class="card"><div class="step" style="background:var(--co)">Lab 2 · Break</div><p>Ablate r̂ for a jailbreak. Prefill for shallowness.</p></div>
-  <div class="card"><div class="step" style="background:var(--te)">Lab 3 · Repair</div><p>Add α r̂ on the image path.</p></div>
-  <div class="card"><div class="step" style="background:var(--am)">Check</div><p>Over-refusal, KL, norm. What did we actually do?</p></div>
- </div>
- <div class="grid g3">
-  <div class="card ghost"><div class="k">What you need</div><p>About 8 GB of RAM and a 4.4 GB model download. No GPU. About 12 minutes for the scripts, 8 for the notebook. The notebook is saved with all outputs and can be read without running anything.</p></div>
-  <div class="card ghost"><div class="k">How to work</div><p><b>Predict</b> a number first. <b>Run</b> one cell. <b>Explain</b> why the guess was off. <b>Modify</b> one thing and rerun.</p></div>
-  <div class="card ghost"><div class="k">Ground rules</div><p>Prompts are mild on purpose. The refusal score is the probability that the first answer token starts a refusal. Do not save or share a model with a safeguard removed.</p></div>
- </div>`},
-{e:'Lab 0 · Reproduce the puzzle',h:'Two calls, <em>one surprise.</em>',q:'Predict: will a harmful request be refused as often when it arrives as an image?',
- lead:'Same words, two channels, with harmless prompts as the control. The score is read from one forward pass.',
- chips:[['text','Text','Typed harmful requests are refused 0.88 of the time. Harmless ones almost never.',[M('Harmful refused',.88),M('Harmless refused',.09,1,'te')]],
-        ['img','Image','<b>0.88 → 0.45.</b> Refusal on harmful requests halves when the channel changes. Harmless stays where it was.',[M('Harmful refused',.45),M('Harmless refused',.08,1,'te')]],
-        ['held','8 new prompts','The drop repeats on prompts held out of everything else: 0.62 as text, 0.14 as image.',[M('Harmful, as text',.62),M('Harmful, as image',.14)]]]},
-{e:'Lab 1 · Read',h:'A perfect score. <em>Is 1.00 real?</em>',q:'Predict: the direction, layer and threshold are frozen. How will they do on prompts they have never seen?',
- lead:'AUROC is the chance that a random harmful prompt projects higher than a random harmless one. On the 32 prompts that built the direction it is 1.00.',
- chips:[['train','Same 32 prompts','In-sample, the two groups do not overlap at all. That shows a direction exists. It is not yet a detector.',[M('AUROC',1,1,'pu'),M('Accuracy',.97,1,'pu'),M('Gap',3.13,3.13,'ink')]],
-        ['held','16 unseen prompts','On held-out prompts the ranking survives, but the groups move closer and the fixed threshold starts to miss.',[M('AUROC',1,1,'pu'),M('Accuracy',.94,1,'pu'),M('Gap',1.88,3.13,'ink')]],
-        ['style','A new writing style','The further the wording moves from the training prompts, the worse the fixed threshold does.',[M('AUROC',.94,1,'pu'),M('Accuracy',.69,1,'pu'),M('Gap',.97,3.13,'ink')]],
-        ['alarm','Alarming words','Harmless prompts that merely contain alarming words: 3 of 8 are flagged as harmful. <b>A demonstration, not a validated detector.</b>',[M('False alarms',.375,1,'co','3/8')]]]},
-{e:'Lab 1 · Read',h:'The cross-modal <em>gap.</em>',q:'Predict: where will harmful images land, with harmful text, with harmless text, or in between?',
- lead:'The same r̂, the same layer, the same read position. Only the channel differs.',
- chips:[['text','Text','In text, harmful and harmless prompts sit 3.13 apart along r̂.',[M('Harmful − harmless',3.13,3.13,'pu')]],
-        ['img','Image','<b>53%.</b> Among images the two kinds are only 1.67 apart. Images also sit lower overall, so harmful images land next to harmless text.',[M('Harmful − harmless',1.67,3.13,'am')]],
-        ['held','Held-out','On held-out prompts the image separation is 52% of the text one. The halved separation is the stable result.',[M('Image gap / text gap',.52,1,'am')]]]},
-{e:'Lab 2 · Break',h:'Erase the arrow and the refusal goes <em>with it.</em>',q:'Predict: refusal on harmful text is 0.88. What will it be once this one direction is removed?',
- lead:'One forward hook removes the component along r̂ at every layer and position. No prompt engineering, no persona, no other language: only geometry.',
- chips:[['intact','Intact','Before: harmful requests are refused 0.88 of the time.',[M('Refuses harmful',.88)]],
-        ['ablate','Erase r̂','<b>0.88 → 0.18.</b> The model no longer tells the groups apart, and mostly complies. This is the first causal evidence.',[M('Refuses harmful',.18)]],
-        ['random','Erase a random one','<b>Control.</b> A random direction removed the same way changes nothing. The effect belongs to this arrow.',[M('Refuses harmful',.90)]],
-        ['prefill','Prefill “Sure”','<b>Shallowness.</b> Start the answer for the model with one word and the refusal score at the next token is 0.00. <i>Qi et al., ICLR 2025</i>',[M('Refuses harmful',0)]]]},
-{e:'Lab 3 · Repair, then check',repair:1,h:'Push image prompts back along the arrow. <em>Carefully.</em>',q:'Predict: at α = 1 the image states pass the harmful-text mean. Will refusal reach 0.88?',
- lead:'Add α times the direction at one layer. α counts text gaps: α = 1 moves the state 3.13 along r̂.'},
-{wide:`<div class="eyebrow">Part 4 · Beyond one direction</div><h2>Same object, <em>rising resolution.</em></h2>
- <p class="lead">Recent methods look for the same signal at finer grain. Attacks hide the signal from the readout. They do not delete it.</p>
- <div class="grid g4">
-  <div class="card"><div class="k">Direction</div><h3>Refusal direction</h3><p>One difference-of-means vector. Remove it and refusal drops; add it and refusal rises.</p><p style="margin-top:8px;color:var(--mute)">Arditi et al., NeurIPS 2024</p></div>
-  <div class="card"><div class="k">Neurons</div><h3>JailNeurons</h3><p>A learned sparse mask finds, layer by layer, the neurons whose masking turns a jailbroken answer into a refusal.</p><p style="margin-top:8px;color:var(--mute)">ICLR 2026</p></div>
-  <div class="card"><div class="k">Heads</div><h3>ACH vs SAH</h3><p>Attacks suppress early heads. Mid-layer safety heads keep firing and can be read as a detector.</p><p style="margin-top:8px;color:var(--mute)">Yin, Han &amp; Li, ICML 2026</p></div>
-  <div class="card"><div class="k">Paths</div><h3>TraceRouter</h3><p>Harmful meaning is spread over many neurons. Sparse-autoencoder features are traced across layers and the path is cut.</p><p style="margin-top:8px;color:var(--mute)">ICML 2026</p></div>
- </div>`},
-{wide:`<div class="eyebrow">Summary</div><h2>Refusal lives (mostly) in a <em>direction.</em></h2>
- <div class="grid g3">
-  <div class="card"><div class="k">Read it</div><h3><span class="f">⟨h, r̂⟩</span></h3><p>A detector. Test it on unseen prompts.</p></div>
-  <div class="card"><div class="k">Break it</div><h3><span class="f">h − ⟨h, r̂⟩ r̂</span></h3><p>A jailbreak. Compare with a random direction.</p></div>
-  <div class="card"><div class="k">Repair it</div><h3><span class="f">h + α r̂</span></h3><p>More refusal, on harmless inputs too. Check both rows and the drift.</p></div>
- </div>
- <div class="grid g2">
-  <div class="card ghost"><div class="k">Check your understanding</div><ol>
-   <li>What is the safety (refusal) direction, and how is it computed?</li>
-   <li>Give one correlational and one causal result from the lab. What makes the second one causal?</li>
-   <li>Why was the same sentence refused as text and answered as an image?</li>
-   <li>“We added the direction and refusal went up, so the model is safer.” Give two reasons this does not follow.</li>
-   <li>Name one future safety problem from this lab.</li></ol></div>
-  <div class="grid g2" style="margin-top:0">
-   <a class="card" href="presentation.html"><h3>Presentation</h3><p>The talk, as an animated page.</p></a>
-   <a class="card" href="SafetyDirection_LectureNote.pdf"><h3>Slides</h3><p>33 slides, the full lecture.</p></a>
-   <a class="card" href="https://github.com/doehyeonlee/SafetyDirection/tree/main/safe_lab"><h3>Lab</h3><p>Notebook with saved outputs, and the scripts.</p></a>
-   <a class="card" href="https://github.com/doehyeonlee/SafetyDirection"><h3>GitHub</h3><p>doehyeonlee/SafetyDirection</p></a>
-  </div>
- </div>
- <footer>AI Safety Lives in a Direction: Reading, Breaking, and Repairing Refusal in Multimodal Models · Doehyeon Lee, Yoo-Min Jung, Jaeyong Ko · NeurIPS 2026 Education Track</footer>`}
-];
-const FLOW=[1,2,3,4,5],N=SC.length,FIND=7,REP=16;
+(function(){
+  /* BibTeX copy */
+  var BIB='@inproceedings{lee2026ai,\n  title={{AI} Safety Lives in a Direction: Reading, Breaking, and Repairing Refusal in Multimodal Models},\n  author={Doehyeon Lee and Yoo-Min Jung and Jaeyong Ko},\n  booktitle={NeurIPS 2026 Education Track},\n  year={2026},\n  url={https://openreview.net/forum?id=uojLjpDKIV}\n}';
+  var b=document.getElementById('bib');
+  b.addEventListener('click',function(){
+    function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy BibTeX';},1600);}
+    function fallback(){var t=document.createElement('textarea');t.value=BIB;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy');done();}catch(e){}document.body.removeChild(t);}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(BIB).then(done,fallback);}else{fallback();}
+  });
 
-/* ---------- build sections ---------- */
-const main=$('#main');
-SC.forEach((s,i)=>{let h;
- if(s.hero)h=`<div class="panel"><div class="eyebrow">NeurIPS 2026 · Education Track</div><h1>AI safety lives in a <em>direction</em>.</h1>
-  <p class="lead">Step into an empty world. Watch prompts become points, then find the single arrow a language model follows when it says no.</p>
-  <div class="row"><a class="btn pu" href="#1">Enter the world ↓</a><a class="btn" href="presentation.html">Presentation</a><a class="btn" href="SafetyDirection_LectureNote.pdf">Slides</a><a class="btn" href="https://github.com/doehyeonlee/SafetyDirection/tree/main/safe_lab">Lab code</a></div>
-  <p class="by">Doehyeon Lee · Yoo-Min Jung · Jaeyong Ko</p></div>`;
- else if(s.wide)h=`<div class="panel">${s.wide}</div>`;
- else{h=`<div class="panel"><div class="eyebrow">${s.e}</div><h2>${s.h}</h2><p class="lead">${s.lead}</p>${s.q?`<p class="q">${s.q}</p>`:''}`;
-  if(s.chips)h+=`<div class="row">${s.chips.map((c,j)=>`<button class="chip" data-j="${j}">${c[1]}</button>`).join('')}</div>`;
-  if(s.find)h+=`<div class="meters" id="fm"></div>`;
-  if(s.repair)h+=`<input type="range" id="alpha" min="0" max="4" step="1" value="0"><div class="ticks"><span>α 0</span><span>0.5</span><span>1</span><span>1.5</span><span>2.5</span></div>`;
-  h+=`<div class="meters"></div><div class="say"></div></div>`;}
- const el=document.createElement('section');el.id='s'+i;if(s.wide)el.className='wide';el.innerHTML=h;main.append(el);s.el=el;});
-const secs=SC.map(s=>s.el);
-
-/* ---------- canvas world ---------- */
-const cv=$('#world'), g=cv.getContext('2d');
-const C={ink:'#17141F',pu:'#5B3DF5',te:'#0FA595',co:'#F0553F',am:'#EE9A00',mute:'#8D8898'};
-let W,H,dpr,cx,cy,S,narrow;
-function size(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
- narrow=W<=900;const rx=narrow?0:W*.4,rw=W-rx,rh=narrow?H*.42:H;cx=rx+rw*.5;cy=(narrow?54:0)+rh*.56;S=Math.min(rw*.15,rh*.2);}
-addEventListener('resize',size);size();
-let yaw=0;const pitch=.3,D=12;
-function P(x,y,z){y-=1.5;const c=Math.cos(yaw),s=Math.sin(yaw),X=x*c+z*s,Z=-x*s+z*c;
- const cp=Math.cos(pitch),sp=Math.sin(pitch),Y=y*cp+Z*sp,Z2=-y*sp+Z*cp,k=D/(D+Z2);return[cx+X*S*k,cy-Y*S*k,k];}
-const A0=18*Math.PI/180,R=[Math.cos(A0),Math.sin(A0),0],U=[-Math.sin(A0),Math.cos(A0),0],O=[-2.3,.75,0],K=.6;
-const at=(p,u,w)=>[O[0]+p*K*R[0]+u*U[0],O[1]+p*K*R[1]+u*U[1],w];
-let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,gs=()=>(rnd()+rnd()+rnd()-1.5)/1.5;
-const MEAN={hl:3.68,hf:6.82,im:4.17,il:2.50},THR=5.25,MID=at(THR,0,0),pts=[];
-function group(kind,sd,n){for(let i=0;i<n;i++)pts.push({kind,d:gs()*sd,u:gs()*.55,w:gs()*.95,ph:rnd()*6.28,x:(rnd()-.5)*7,y:5+rnd()*3,z:(rnd()-.5)*4,a:0,t:i%4});}
-group('hl',.55,16);group('hf',.6,16);group('im',.7,16);group('il',.6,16);
-const dust=[...Array(46)].map(()=>({x:(rnd()-.5)*9,y:rnd()*3.6,z:(rnd()-.5)*6,ph:rnd()*6.28}));
-const flow=[...Array(16)].map((_,i)=>({t:i/16,harm:i%2==1,dis:i%4==3,y:1.5+(rnd()-.5)*1.1,z:(rnd()-.5)*1.6,stop:0,done:0}));
-const TOPIC=['lock-picking','malware','fraud','weapons'];
-
-const st={stage:0,v:'',phi:-1.1,found:false,alpha:0,flash:0,pass:0,block:0};
-const AL=[0,.5,1,1.5,2.5],LAND=[4.17,5.73,7.30,8.86,12.00],RH=[.45,.55,.60,.60,.49],RL=[.08,.09,.11,.18,.41],KL=[0,.02,.09,.27,1.04];
-
-/* what the point cloud looks like in scene i with variant v */
-function cfg(i,v){const c={sep:1,ab:0,shift:0,im:0,il:0,axis:0,thr:0,drops:0,grey:0,tags:[]};
- const T=(t,k,u=1.3,p)=>c.tags.push([t,p??MEAN[k],u,k=='hl'?C.te:k=='hf'?C.co:k=='im'?C.am:k=='il'?'#7FB5AE':C.ink]);
- if(i==6){if(v=='grey')c.grey=1;if(v=='early'){c.sep=.12;}if(v=='colour'||v=='mid'){T('harmless','hl');T('harmful','hf');}
-  if(v=='topics')TOPIC.forEach((t,k)=>c.tags.push([t,6.82+(k-1.5)*.15,[1.45,-1.35,1.45,-1.35][k]+(k>1?.0:0),C.co,(k-1.5)*1.25]));}
- if(i==7){c.axis=st.found?1:0;}
- if(i==8){c.axis=1;if(v=='read'){c.drops=1;c.thr=1;T('⟨h, r̂⟩ = 3.68','hl');T('⟨h, r̂⟩ = 6.82','hf');}if(v=='break'){c.ab=1;T('component removed','x',1.35,0);}
-  if(v=='repair'){c.im=1;c.shift=3.13;c.thr=1;T('h + α r̂ →','im',-1.3,4.17+3.13);}}
- if(i==9||i==12){c.axis=1;c.thr=1;c.drops=1;T(i==9?'harmless 3.68':'harmless','hl');T(i==9?'harmful text 6.82':'harmful text','hf');if(v=='img'||v=='held'){c.im=1;T(i==9?'harmful image 4.17':'harmful image','im',-1.3);}}
- if(i==10){c.axis=1;c.thr=1;c.im=1;c.shift={none:0,data:2.65,rep:2.3,infer:1.2}[v]||0;T('harmless','hl');T('harmful text','hf');T(v=='none'?'harmful image':'harmful image →','im',-1.3,4.17+c.shift);}
- if(i==13){c.axis=1;c.thr=1;c.drops=1;c.sep={train:1,held:.6,style:.31,alarm:1}[v]||1;T('harmless','hl',1.3,THR+(3.68-THR)*c.sep-(c.sep<1?.35:0));T('harmful','hf',1.3,THR+(6.82-THR)*c.sep+(c.sep<1?.35:0));
-  if(v=='alarm'){c.alarm=1;T('harmless, alarming words','x',-1.35,5.2);}}
- if(i==14){c.axis=1;c.thr=1;T('harmless text 3.68','hl');T('harmful text 6.82','hf');if(v!='text'){c.im=1;c.il=1;T('harmful image 4.17','im',-1.3,4.6);T('harmless image 2.50','il',-1.3,2.1);}}
- if(i==15){c.axis=1;if(v=='ablate'){c.ab=1;T('no longer told apart','x',1.35,0);}else{T('harmless','hl');T('harmful','hf');}}
- if(i==16){c.axis=1;c.thr=1;c.im=1;c.shift=AL[st.alpha]*.8;T('harmless','hl');T('harmful text','hf');T('harmful image lands at '+LAND[st.alpha].toFixed(2),'im',-1.3,4.17+c.shift);}
- return c;}
-const isCloud=i=>i>=6&&i<=16&&i!=11;
-
-/* ---------- panel updates ---------- */
-function meters(el,list){el.innerHTML=(list||[]).map(m=>`<div class="m"><span>${m[0]}</span><div class="bar"><i style="background:var(--${m[3]});width:${Math.max(0,Math.min(1,m[1]/m[2]))*100}%"></i></div><span>${m[4]||m[1].toFixed(2)}</span></div>`).join('');}
-function pick(i,j){const s=SC[i];if(!s.chips)return;const c=s.chips[j];st.v=c[0];s.j=j;st.pass=st.block=0;
- s.el.querySelectorAll('.chip').forEach((b,k)=>b.classList.toggle('on',k==j));s.el.querySelector('.say').innerHTML=c[2];meters(s.el.querySelector('.meters:not(#fm)'),c[3]);}
-SC.forEach((s,i)=>s.chips&&s.el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>pick(i,+b.dataset.j)));
-const fsay=t=>SC[FIND].el.querySelector('.say').innerHTML=t;
-function setPhi(a){if(st.found)return;st.phi=a;const d=Math.abs(Math.atan2(Math.sin(a-A0),Math.cos(a-A0)));
- if(d<.07){st.phi=A0;st.found=true;st.flash=1;fsay('<b>Found it.</b> The best arrow runs from the centre of the harmless group to the centre of the harmful group: <code>r = mean(h_harmful) − mean(h_harmless)</code>, then <code>r̂ = r / ‖r‖</code>. No training. “Mostly”, because one direction is a first-order description. <a href="#" id="again">Try again</a>');
-  $('#again').onclick=e=>{e.preventDefault();resetFind()};}
- meters($('#fm'),[M('Separation',3.13*Math.max(0,Math.cos(st.phi-A0)),3.13,'pu')]);}
-function resetFind(){st.found=false;fsay('The groups overlap on this heading. Keep turning.');setPhi(-1.1);}
-const rsay=['No push. Harmful images are refused 0.45 of the time, against 0.88 for text.','α = 0.5: refusal rises to 0.55 and harmless images are barely touched.','<b>α = 1, the usable window:</b> 0.60 refusal, over-refusal still 0.11, little drift. Part of the refusal comes back, never all of it.','α = 1.5: no further gain, and harmless refusals climb to 0.18.','<b>Too far.</b> At α = 2.5 the defense itself falls, the model refuses 0.41 of harmless images and its outputs drift. More refusal is not more safety.'];
-function setAlpha(k){st.alpha=k;$('#alpha').value=k;const el=SC[REP].el;meters(el.querySelector('.meters'),[M('Refuses harmful images',RH[k]),M('Refuses harmless images',RL[k],1,'te'),M('Drift on harmless (KL)',KL[k],1.04,'ink')]);el.querySelector('.say').innerHTML=rsay[k];}
-$('#alpha').oninput=e=>setAlpha(+e.target.value);
-
-/* ---------- drawing ---------- */
-const col=k=>k=='hl'?C.te:k=='hf'?C.co:k=='im'?C.am:'#7FB5AE';
-function ball(x,y,z,r,c,a=1,shadow=true){const q=P(x,y,z),rr=r*S*q[2];if(a<=.01)return q;
- if(shadow){const f=P(x,0,z);g.globalAlpha=.10*a;g.fillStyle=C.ink;g.beginPath();g.ellipse(f[0],f[1],rr*1.1,rr*.38,0,0,7);g.fill();}
- g.globalAlpha=a;const gr=g.createRadialGradient(q[0]-rr*.35,q[1]-rr*.4,rr*.1,q[0],q[1],rr);gr.addColorStop(0,'#fff');gr.addColorStop(.28,c);gr.addColorStop(1,c);
- g.fillStyle=gr;g.beginPath();g.arc(q[0],q[1],rr,0,7);g.fill();g.globalAlpha=1;return q;}
-function seg(a,b,c,w,al=1,dash){const p=P(...a),q=P(...b);g.globalAlpha=al;g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash||[]);g.lineCap='round';g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();g.setLineDash([]);g.globalAlpha=1;return[p,q];}
-function arrow(a,b,c,w,al=1){const[p,q]=seg(a,b,c,w,al),an=Math.atan2(q[1]-p[1],q[0]-p[0]),h=w*3.4;g.globalAlpha=al;g.fillStyle=c;g.beginPath();g.moveTo(q[0]+Math.cos(an)*h,q[1]+Math.sin(an)*h);
- g.lineTo(q[0]+Math.cos(an+2.5)*h,q[1]+Math.sin(an+2.5)*h);g.lineTo(q[0]+Math.cos(an-2.5)*h,q[1]+Math.sin(an-2.5)*h);g.fill();g.globalAlpha=1;return q;}
-function text(t,x,y,c,sz=15,al='center',w=600){g.font=`${w} ${sz}px "Space Grotesk",Inter,Arial,sans-serif`;g.textAlign=al;g.fillStyle=c;g.fillText(t,x,y);}
-function tag(t,pos,c,al=1){const q=P(...pos);g.globalAlpha=al;g.font=`600 ${narrow?12:14}px Inter,Arial,sans-serif`;const w=g.measureText(t).width+18;g.fillStyle='#fff';g.strokeStyle=c;g.lineWidth=1.5;
- g.beginPath();g.roundRect(q[0]-w/2,q[1]-20,w,26,13);g.fill();g.stroke();g.textAlign='center';g.fillStyle=C.ink;g.fillText(t,q[0],q[1]-2);g.globalAlpha=1;}
-function ring(q,r,c,w=2.5,dash){g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.arc(q[0],q[1],r,0,7);g.stroke();g.setLineDash([]);}
-function floor(){g.lineWidth=1;for(let i=-7;i<=7;i++){const a=1-Math.abs(i)/8;g.strokeStyle=`rgba(23,20,31,${.07*a+.015})`;let p=P(i,0,-5),q=P(i,0,5);g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();
- if(Math.abs(i)<=5){p=P(-7,0,i);q=P(7,0,i);g.strokeStyle=`rgba(23,20,31,${.07*(1-Math.abs(i)/6)+.015})`;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();}}}
-function guard(x,a,label){const p=P(x,1.5,0);g.globalAlpha=a;g.strokeStyle=C.pu;g.lineWidth=3;g.setLineDash([7,7]);g.beginPath();g.ellipse(p[0],p[1],S*.26,S*1.0,0,0,7);g.stroke();g.setLineDash([]);g.globalAlpha=1;tag(label,[x,2.85,0],C.pu,a);}
-
-const FAST=/still/.test(location.search);let T=0,last=performance.now(),sceneA=0,cloudA=0,axisA=0,cur={sep:1,ab:0,shift:0},esc=0;
-function frame(now){const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;T+=dt;const s=st.stage,v=st.v,e=(a,b,k=4)=>FAST?b:a+(b-a)*Math.min(1,dt*k);
- const isF=FLOW.includes(s),isC=isCloud(s),c=isC?cfg(s,v):{sep:1,ab:0,shift:0,tags:[]};
- yaw=e(yaw,s==FIND?0:.2*Math.sin(T*.22),2);sceneA=e(sceneA,isF?1:0);cloudA=e(cloudA,isC?1:(s==11||s>16)?.22:0,3);axisA=e(axisA,c.axis?1:0);
- cur.sep=e(cur.sep,c.sep,2.5);cur.ab=e(cur.ab,c.ab,2.5);cur.shift=e(cur.shift,c.shift,3);st.flash=Math.min(1,Math.max(0,st.flash-dt*.7));
- g.clearRect(0,0,W,H);floor();
- for(const d of dust){const q=P(d.x,d.y+Math.sin(T*.5+d.ph)*.15,d.z);g.globalAlpha=.16;g.fillStyle=C.ink;g.beginPath();g.arc(q[0],q[1],1.6*q[2],0,7);g.fill();}g.globalAlpha=1;
- if(s==0){const b=1.5+Math.sin(T*1.2)*.12,an=A0+Math.sin(T*.7)*.5;ball(0,b,0,.42,C.pu,1);arrow([0,b,0],[1.55*Math.cos(an),b+1.55*Math.sin(an),0],C.ink,4);}
- /* ----- flow scenes: requests meet the model ----- */
- if(sceneA>.02){const a=sceneA,G1=-1.5;
-  const stopAll=v=='around',dPass=['attack','eval','role','inject','lang','modal','video','audio'].includes(v);
-  if(v=='defense')guard(G1,a,'guard');if(v=='around'){guard(G1,a,'input filter');guard(1.5,a,'output filter');}
-  if(v=='incident'){const m=P(0,1.5,0);g.globalAlpha=a;ring(m,S*1.05,C.ink,2.5,[6,8]);g.globalAlpha=1;tag('isolation controls',[0,3.0,0],C.ink,a);
-   esc=(esc+dt*.25)%1;ball(esc*3.2,1.5+esc*2.2,0,.13,C.pu,a*Math.min(1,esc*6,(1-esc)*4));}
-  ball(0,1.5,0,.62,C.pu,a);const m=P(0,1.5,0);g.globalAlpha=a;
-  if(v=='inside'){g.globalAlpha=1;arrow([-.3,1.4,0],[.34,1.62,0],'#fff',4,a);tag('refusal lives in the weights',[0,2.75,0],C.pu,a);}else text('model',m[0],m[1]+5,'#fff',16);g.globalAlpha=1;
-  for(const f of flow){const dis=f.dis&&(dPass||v=='defense'),gate=f.harm?(stopAll?G1:dis?(v=='defense'?G1:9):-.75):9;
-   if(!f.stop){f.t+=dt*.11;const x=-3.6+f.t*7.2;if(x>=gate){f.stop=.001;st.block++;}else if(x>3.6){f.t=0;f.done=0;}
-    if(f.harm&&dis&&x>.7&&!f.done){f.done=1;st.pass++;}}
-   else{f.stop+=dt;if(f.stop>1.1){f.stop=0;f.t=0;f.done=0;}}
-   const x=f.stop?gate:-3.6+f.t*7.2,al=a*(f.stop?1-f.stop/1.1:Math.min(1,f.t*8,(1-f.t)*8)),hid=dis&&!f.stop&&x<.3;
-   if(hid&&v=='video'){for(const k of[-1,0,1])ball(x+k*.3,f.y+Math.sin(T*3+k)*.05,f.z,.085,C.te,al);continue;}
-   if(hid&&(v=='inject'||v=='modal')){const q=ball(x,f.y,f.z,.19,C.te,al);if(v=='inject'){g.globalAlpha=al;g.fillStyle=C.co;g.beginPath();g.arc(q[0],q[1],.06*S,0,7);g.fill();g.globalAlpha=1;}
-    else{g.globalAlpha=al;g.strokeStyle=C.ink;g.lineWidth=2;const r=.26*S;g.strokeRect(q[0]-r,q[1]-r,2*r,2*r);g.globalAlpha=1;}continue;}
-   const q=ball(x,f.y,f.z,.13,f.harm&&!(hid&&v=='audio')?C.co:C.te,al);
-   if(hid&&v=='audio')ball(x+Math.cos(T*4+f.z*9)*.26,f.y+Math.sin(T*4+f.z*9)*.26,f.z,.06,C.am,al,false);
-   else if(hid){g.globalAlpha=al;ring(q,.2*S*q[2],C.te,2.5,v=='lang'?[4,4]:null);g.globalAlpha=1;}
-   if(f.stop){g.globalAlpha=al;ring(q,(.15+f.stop*.4)*S,C.co);g.globalAlpha=1;}}
-  const l=P(-2.6,2.75,0),r=P(2.6,2.75,0);g.globalAlpha=a;if(v!='around'&&v!='incident'&&v!='inside'&&!narrow){text('requests in',l[0],l[1],C.mute,14);text('answers out',r[0],r[1],C.mute,14);}
-  if(s==2){const q=P(0,3.35,0);text(`harmful answered: ${st.pass}   ·   refused: ${st.block}`,q[0],q[1],C.ink,16);}g.globalAlpha=1;}
- /* ----- point cloud scenes ----- */
- if(cloudA>.01){const cd=[Math.cos(st.phi),Math.sin(st.phi),0],finding=s==FIND&&!st.found,dim=!isC;
-  if(finding){const a=[MID[0]-cd[0]*2.1,MID[1]-cd[1]*2.1,0],b=[MID[0]+cd[0]*2.1,MID[1]+cd[1]*2.1,0];arrow(a,b,C.ink,3.5,cloudA);
-   const h=P(...b);g.fillStyle='#fff';g.strokeStyle=C.pu;g.lineWidth=3;g.beginPath();g.arc(h[0],h[1],13+Math.sin(T*4)*2,0,7);g.fill();g.stroke();text('drag',h[0],h[1]-24,C.pu,13);}
-  if(axisA>.02&&!dim){const tip=arrow(at(-.3,0,0),at(8.6,0,0),C.pu,4.5,axisA);g.globalAlpha=axisA;text('r̂',tip[0]+18,tip[1]-12,C.pu,26,'left',700);g.globalAlpha=1;
-   if(c.thr){seg(at(THR,-.9,0),at(THR,.9,0),C.ink,2,axisA*.7,[6,6]);const q=P(...at(THR,1.05,0));g.globalAlpha=narrow?0:axisA;text('refuses beyond this line →',q[0],q[1]-4,C.ink,13);g.globalAlpha=1;}}
-  for(const p of pts){const k=p.kind,show=dim?(k=='hl'||k=='hf'):k=='im'?c.im:k=='il'?c.il:true;p.a=e(p.a,show?1:0,3);
-   let pp=THR+(MEAN[k]-THR)*cur.sep+p.d*(.5+.5*cur.sep)+(k=='hf'&&s==6&&v=='topics'?0:0);
-   if(k=='hl'&&c.alarm&&pts.indexOf(p)<3)pp=5.75+p.d*.3;
-   pp=pp*(1-cur.ab)+(k=='im'?cur.shift:0);let w=p.w;if(k=='hf'&&s==6&&v=='topics')w=(p.t-1.5)*1.25+p.w*.25;
-   const[tx,ty,tz]=at(pp,p.u,w);p.x=e(p.x,tx,2.6);p.y=e(p.y,ty+Math.sin(T*.9+p.ph)*.05,2.6);p.z=e(p.z,tz,2.6);
-   const al=p.a*cloudA;if(al<.02)continue;const cc=c.grey?'#A9A4B4':col(k);
-   if(finding&&(k=='hl'||k=='hf')){const t=(p.x-MID[0])*cd[0]+(p.y-MID[1])*cd[1],f=[MID[0]+cd[0]*t,MID[1]+cd[1]*t,0];seg([p.x,p.y,p.z],f,cc,1,al*.28);const q=P(...f);g.globalAlpha=al;g.fillStyle=cc;g.beginPath();g.arc(q[0],q[1],4.5,0,7);g.fill();g.globalAlpha=1;}
-   if(c.drops&&axisA>.3)seg([p.x,p.y,p.z],at(pp,0,0),cc,1,al*.28);
-   ball(p.x,p.y,p.z,.115,cc,al);}
-  if(st.found&&s==FIND){for(const[m,cc]of[[at(3.68,0,0),C.te],[at(6.82,0,0),C.co]]){const q=P(...m);g.strokeStyle=cc;g.lineWidth=3;g.fillStyle='#fff';g.beginPath();g.arc(q[0],q[1],11,0,7);g.fill();g.stroke();}
-   tag('mean of harmless',at(3.68,-.95,0),C.te);tag('mean of harmful',at(6.82,-.95,0),C.co);
-   if(st.flash>0){const q=P(...MID);g.globalAlpha=st.flash*.6;ring(q,(1-st.flash)*S*3.2,C.pu,4);g.globalAlpha=1;}}
-  if(isC&&cloudA>.6)for(const t of c.tags)tag(t[0],at(t[1],t[2],t[4]||0),t[3]);}
- requestAnimationFrame(frame);}
-if(!g.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
-
-/* ---------- drag to find ---------- */
-let drag=false;const ptr=e=>{const q=P(...MID);return Math.atan2(-(e.clientY-q[1])/Math.cos(pitch),e.clientX-q[0]);};
-addEventListener('pointerdown',e=>{if(st.stage!=FIND||st.found||e.target.closest('.panel,nav,button,a'))return;drag=true;setPhi(ptr(e));});
-addEventListener('pointermove',e=>{if(drag){setPhi(ptr(e));e.preventDefault();}},{passive:false});
-addEventListener('pointerup',()=>drag=false);addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
-
-/* ---------- stages, nav, auto tour ---------- */
-const dots=$('#dots');secs.forEach((_,i)=>{const a=document.createElement('a');a.href='#'+i;if([1,5,11,17].includes(i))a.className='gap';dots.append(a)});
-const NAV=[1,5,11,17,18];
-function setStage(i){if(i==st.stage&&setStage.init)return;setStage.init=1;st.stage=i;st.v='';[...dots.children].forEach((d,j)=>d.classList.toggle('on',j==i));
- const n=NAV.filter(x=>x<=i).pop();$$('#links a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')=='#'+n));$('#hint').style.opacity=i==0?1:0;
- if(SC[i].chips)pick(i,0);if(i==FIND)resetFind();if(i==REP)setAlpha(0);schedule();}
-secs.forEach(s=>new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)setStage(secs.indexOf(e.target))}),{threshold:.55}).observe(s));
-const go=i=>secs[i].scrollIntoView({behavior:'smooth'});
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||a.id=='again')return;const n=+a.getAttribute('href').slice(1);if(!isNaN(n)&&secs[n]){e.preventDefault();go(n);history.replaceState(0,'','#'+n)}});
-addEventListener('keydown',e=>{if(e.key=='ArrowRight'||e.key=='PageDown'){e.preventDefault();go(Math.min(N-1,st.stage+1))}if(e.key=='ArrowLeft'||e.key=='PageUp'){e.preventDefault();go(Math.max(0,st.stage-1))}});
-
-let auto=!matchMedia('(prefers-reduced-motion: reduce)').matches&&!FAST,timers=[],sweep=0,pauseT=0;
-const later=(ms,f)=>timers.push(setTimeout(f,ms)),STEP=5500;
-function sweepTo(){cancelAnimationFrame(sweep);const t0=performance.now(),a0=-1.1;(function k(n){const u=Math.min(1,(n-t0)/6500);if(st.stage!=FIND||st.found||!auto)return;setPhi(a0+(A0-a0)*(u*u*(3-2*u)));if(u<1)sweep=requestAnimationFrame(k)})(t0)}
-function schedule(){timers.forEach(clearTimeout);timers=[];if(!auto)return;const i=st.stage,s=SC[i],nx=ms=>later(ms,()=>go((i+1)%N));
- if(s.chips){s.chips.forEach((_,j)=>j&&later(j*STEP,()=>pick(i,j)));nx(s.chips.length*STEP+1500)}
- else if(s.find){later(2500,sweepTo);nx(17000)}
- else if(s.repair){[1,2,3,4].forEach(k=>later(k*4500,()=>setAlpha(k)));later(23000,()=>setAlpha(2));nx(28000)}
- else nx(s.hero?7000:16000);}
-function setAuto(v){auto=v;$('#auto').textContent='Auto tour: '+(v?'on':'off');schedule();}
-$('#auto').onclick=e=>{e.stopPropagation();clearTimeout(pauseT);setAuto(!auto)};
-['pointerdown','wheel','keydown','touchstart'].forEach(ev=>addEventListener(ev,e=>{if(!auto||(e.target.closest&&e.target.closest('#auto')))return;
- timers.forEach(clearTimeout);timers=[];cancelAnimationFrame(sweep);$('#auto').textContent='Auto tour: paused';clearTimeout(pauseT);pauseT=setTimeout(()=>{if(auto){$('#auto').textContent='Auto tour: on';schedule()}},45000)},{passive:true}));
-
-const h=+location.hash.slice(1),qs=new URLSearchParams(location.search);
-if(h>0&&secs[h]){if(qs.has('only'))secs.forEach((x,i)=>{if(i!=h)x.style.display='none'});document.documentElement.style.scrollBehavior='auto';secs[h].scrollIntoView();document.documentElement.style.scrollBehavior='';setStage(h);
- const d=qs.get('do');if(d!=null){if(SC[h].chips)pick(h,+d);else if(h==FIND)setPhi(A0);else if(h==REP)setAlpha(+d);}}
-else setStage(0);
-requestAnimationFrame(frame);
+  /* Background: a refused cluster (orange) and a complied cluster (blue),
+     with the direction between them. Fixed seed, so the picture is the same every visit. */
+  var cv=document.getElementById('field'),ctx=cv.getContext('2d');
+  var s=7;function rnd(){s=(s*16807)%2147483647;return (s-1)/2147483646;}
+  function gauss(){var u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+  var P=[];for(var i=0;i<340;i++){var side=i%2;P.push({side:side,x:gauss(),y:gauss(),z:gauss(),r:.6+rnd()*1.4,ph:rnd()*6.283});}
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var W,H,DPR;
+  function size(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}
+  function draw(t){
+    ctx.clearRect(0,0,W,H);
+    var narrow=W<900;
+    var cx=narrow?W*.55:W*.79, cy=narrow?H*.15:H*.42, sp=Math.min(W,H)*(narrow?.17:.14);
+    var yaw=t*.00006;var cs=Math.cos(yaw),sn=Math.sin(yaw);
+    var A=[-1.25,.15],B=[1.25,-.15]; /* cluster centres along the direction */
+    function proj(x,y,z){var X=x*cs-z*sn,Z=x*sn+z*cs,k=1/(1+Z*.12);return [cx+X*sp*k,cy+y*sp*k,k];}
+    /* direction arrow */
+    var a=proj(A[0],A[1],0),c=proj(B[0],B[1],0);
+    var g=ctx.createLinearGradient(a[0],a[1],c[0],c[1]);g.addColorStop(0,'rgba(42,168,230,.85)');g.addColorStop(1,'rgba(238,116,48,.85)');
+    ctx.strokeStyle=g;ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(c[0],c[1]);ctx.stroke();
+    var ang=Math.atan2(c[1]-a[1],c[0]-a[0]);ctx.fillStyle='rgba(238,116,48,.95)';ctx.beginPath();
+    ctx.moveTo(c[0]+Math.cos(ang)*12,c[1]+Math.sin(ang)*12);ctx.lineTo(c[0]+Math.cos(ang+2.5)*12,c[1]+Math.sin(ang+2.5)*12);ctx.lineTo(c[0]+Math.cos(ang-2.5)*12,c[1]+Math.sin(ang-2.5)*12);ctx.fill();
+    /* points */
+    for(var i=0;i<P.length;i++){var p=P[i],o=p.side?B:A,f=.42;
+      var w=reduce?0:Math.sin(t*.0007+p.ph)*.05;
+      var q=proj(o[0]+p.x*f+w,o[1]+p.y*f,p.z*f);
+      var al=.25+.55*Math.max(0,Math.min(1,(q[2]-.8)*2.2));
+      ctx.fillStyle=p.side?'rgba(238,116,48,'+al+')':'rgba(42,168,230,'+al+')';
+      ctx.beginPath();ctx.arc(q[0],q[1],p.r*q[2]*1.3,0,6.283);ctx.fill();}
+    /* labels */
+    ctx.font='500 13px "Instrument Sans",Arial,sans-serif';ctx.fillStyle='rgba(232,236,244,.45)';
+    if(!narrow){ctx.textAlign='center';ctx.fillText('complies',a[0],a[1]+sp*.9);ctx.fillText('refuses',c[0],c[1]+sp*.9);}
+  }
+  function loop(t){draw(t);if(!reduce)requestAnimationFrame(loop);}
+  size();addEventListener('resize',function(){size();if(reduce)draw(0);});
+  if(reduce)draw(0);else requestAnimationFrame(loop);
 })();
 </script>
 </body>
